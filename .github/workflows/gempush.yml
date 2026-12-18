@@ -22,6 +22,12 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - run: bundle exec rake package spec steep
+      - name: Reconfigure the same native extension twice
+        working-directory: ext/cld3
+        run: |
+          ruby extconf.rb
+          ruby extconf.rb
+          make -j2
       - name: Check installation from a pinned Git source
         run: |
           mkdir -p "$RUNNER_TEMP/consumer"

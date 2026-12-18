@@ -28,16 +28,6 @@ if File.file?(File.join(__dir__, "sources.rb"))
   end
 end
 
-def ln_fallback(source, destination)
-  FileUtils.ln(source, destination)
-rescue
-  begin
-    FileUtils.ln_s(source, destination)
-  rescue
-    FileUtils.cp(source, destination)
-  end
-end
-
 FileUtils.mkdir_p("script_span")
 
 [
@@ -55,7 +45,10 @@ FileUtils.mkdir_p("script_span")
   "utf8scannot_lettermarkspecial.h",
   "utf8statetable.h"
 ].each {|name|
-  ln_fallback("#{name}", "script_span/#{name}")
+  destination = File.join("script_span", name)
+  # Older builds may have left a hard link or symlink to the source.
+  FileUtils.rm_f(destination)
+  FileUtils.cp(name, destination)
 }
 
 $CXXFLAGS += " -fvisibility=hidden -std=c++17"
