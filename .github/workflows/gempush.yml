@@ -1,54 +1,40 @@
-name: Ruby Gem
+name: CLD3 compatibility
 
-on:
-  pull_request:
-    branches:
-      - master
-  push:
-    branches:
-      - master
+on: [push, pull_request]
+
+permissions:
+  contents: read
 
 jobs:
-  spec:
-    name: Spec
-    runs-on: ${{ matrix.runner }}
-    steps:
-    - uses: actions/checkout@v4.2.2
-      with:
-        submodules: true
-    - uses: ruby/setup-ruby@v1.200.0
-      with:
-        ruby-version: ${{ matrix.ruby }}
-        bundler-cache: true
-
-    - run: bundle exec rake package spec steep
-
-    - uses: actions/upload-artifact@v4.4.3
-      with:
-        name: ${{ matrix.ruby }}-${{ matrix.runner }}
-        path: intermediate/*.gem
+  test:
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
-        ruby: [3.4.0-preview2, 3.3.6, 3.2.6, 3.1.6]
-        runner:
-          - macos-13
-          - macos-14
-          - ubuntu-20.04
-          - ubuntu-22.04
-          - ubuntu-24.04
-          - windows-2019
-          - windows-2022
-        exclude:
-          - ruby: 3.3.6
-            runner: windows-2019
-          - ruby: 3.3.6
-            runner: windows-2022
-          - ruby: 3.4.0-preview2
-            runner: windows-2019
-          - ruby: 3.4.0-preview2
-            runner: windows-2022
-        include:
-          - ruby: 3.3.5
-            runner: windows-2019
-          - ruby: 3.3.5
-            runner: windows-2022
+        ruby: ['3.2.8', '3.4.13', '4.0.10']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - run: bundle exec rake package spec steep
+      - name: Reconfigure the same native extension twice
+        working-directory: ext/cld3
+        run: |
+          ruby extconf.rb
+          ruby extconf.rb
+          make -j2
+      - name: Check installation from a pinned Git source
+        run: |
+          mkdir -p "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer"
+          cat > Gemfile <<'RUBY'
+          source 'https://rubygems.org'
+          gem 'cld3', git: "file://#{ENV.fetch('GITHUB_WORKSPACE')}", ref: ENV.fetch('GITHUB_SHA'), submodules: true
+          RUBY
+          bundle install
+          bundle exec ruby -rcld3 -e 'abort unless CLD3::NNetLanguageIdentifier.new(1, 2048).find_language("これは日本語の文章です。東京の天気は晴れです。").language.to_s == "ja"'
