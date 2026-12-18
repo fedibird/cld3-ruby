@@ -15,6 +15,18 @@
 #==============================================================================
 
 require "mkmf"
+require "fileutils"
+
+# A Bundler git checkout bypasses rake prepare. Copy the same pinned CLD3
+# sources as the packaged gem, without invoking Git or downloading at build time.
+if File.file?(File.join(__dir__, "sources.rb"))
+  require_relative "sources"
+  src = File.join(__dir__, "ext", "src")
+  abort "Missing CLD3 submodule. Set submodules: true in the Gemfile." unless File.file?(File.join(src, "base.cc"))
+  CLD3_BUILD_SOURCES.each do |name|
+    FileUtils.cp(File.join(src, name), File.basename(name))
+  end
+end
 
 def ln_fallback(source, destination)
   FileUtils.ln(source, destination)
